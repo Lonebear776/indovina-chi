@@ -49,7 +49,7 @@ main{max-width:1900px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-tem
 @media(max-width:1180px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}}
 .card{position:relative;border:0;background:var(--card);border-radius:12px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#0f1b3d;transition:transform .15s,background .2s}
-.card:hover{transform:translateY(-2px)}
+
 .card img{height:clamp(100px,10.5vw,165px);width:auto;max-width:100%;object-fit:contain;transition:filter .2s,opacity .2s}
 .card .nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:5px}
 .card .nm svg{width:18px;height:12px;border-radius:2px;flex:none}
@@ -57,6 +57,30 @@ main{max-width:1900px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-tem
 .card.down img{filter:grayscale(1);opacity:.25}
 .card.down::after{content:"";position:absolute;inset:18% 22% 30%;background:linear-gradient(45deg,transparent 46%,#c0263a 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#c0263a 46% 54%,transparent 54%);opacity:.8;pointer-events:none}
 .board.guessing .card:not(.down){box-shadow:0 0 0 4px var(--acc)}
+.card{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card img{pointer-events:none;transform-origin:50% 100%}
+.zb{position:absolute;top:4px;right:4px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(27,60,150,.1);color:#1b3c96;display:grid;place-items:center;padding:6px;opacity:.75;z-index:2}
+.zb svg{width:100%;height:100%}
+.zb:hover,.zb:focus-visible{opacity:1;background:var(--acc)}
+.card.down .zb{opacity:.35}
+@media (hover:hover) and (pointer:fine){
+  .card{z-index:0}
+  .card:not(.down):hover{z-index:6;transform:none}
+  .card:not(.down):hover img{transform:scale(1.9) translateY(-8%);filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));transition:transform .2s .25s,filter .2s .25s}
+}
+#zoom{position:fixed;inset:0;z-index:20;background:rgba(8,16,40,.78);display:grid;place-items:center;padding:16px}
+#zoom[hidden]{display:none}
+.zbox{position:relative;background:#fff;color:#0f1b3d;border-radius:22px;padding:18px 18px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;max-height:100%}
+.zbox img{height:min(72vh,820px);width:auto;max-width:86vw;object-fit:contain}
+.znames{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;font-family:Fredoka,sans-serif;font-size:22px}
+.znames span{display:flex;align-items:center;gap:6px}.znames svg{width:28px;height:19px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.zclose{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:var(--box);color:#fff;font-size:26px;line-height:1}
+.lvl{display:flex;flex-direction:column;gap:6px}
+.lvl>span{font-size:13px;opacity:.75;font-weight:700}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;min-height:40px;font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--box);color:#fff}
 .hint{color:#cfd8f6;font-size:14px;margin:10px 4px 0}
 @media(min-width:700px) and (orientation:landscape){
   main{padding-top:12px;padding-bottom:12px;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,360px)}
@@ -134,6 +158,7 @@ aside h3{font-size:16px;margin:4px 0 6px;opacity:.75}
 </style>
   <aside id="panel" aria-live="polite"></aside>
   <div id="confetti" aria-hidden="true"></div>
+  <div id="zoom" hidden role="dialog" aria-modal="true"><div class="zbox"><img src="" alt=""><div class="znames"></div><button class="zclose" type="button">×</button></div></div>
 </main>
 
 <script>
@@ -177,28 +202,34 @@ const P = [
 ].map((r, i) => ({ id: i, names: { it: r[0], es: r[1], en: r[2], fr: r[3] }, t: new Set(r[4].split(' ')) }));
 const LI = { it: 0, es: 1, en: 2, fr: 3 };
 
-// gruppo, tratto, domande it/es/en/fr
+// gruppo, tratto, poi per ogni lingua (it, es, en, fr) tre livelli: facile, medio, difficile
+const NB = '\u00a0';
 const Q = [
-  ['who', 'f', 'È una femmina?', '¿Es una chica?', 'Is it a girl or a woman?', 'Est-ce une fille ou une femme\u00a0?'],
-  ['who', 'c', 'È un bambino o una bambina?', '¿Es un niño o una niña?', 'Is it a child?', 'Est-ce un enfant\u00a0?'],
-  ['who', 'y', 'È un ragazzo o una ragazza?', '¿Es un chico o una chica joven?', 'Is it a teenager?', 'Est-ce un ado\u00a0?'],
-  ['who', 'o', 'È una persona anziana?', '¿Es una persona mayor?', 'Is it an old person?', 'Est-ce une personne âgée\u00a0?'],
-  ['hair', 'bald', 'È calvo?', '¿Es calvo?', 'Is he bald?', 'Est-il chauve\u00a0?'],
-  ['hair', 'blond', 'Ha i capelli biondi?', '¿Tiene el pelo rubio?', 'Has the person got blond hair?', 'A-t-il ou a-t-elle les cheveux blonds\u00a0?'],
-  ['hair', 'black', 'Ha i capelli neri?', '¿Tiene el pelo negro?', 'Has the person got black hair?', 'A-t-il ou a-t-elle les cheveux noirs\u00a0?'],
-  ['hair', 'brown', 'Ha i capelli castani?', '¿Tiene el pelo castaño?', 'Has the person got brown hair?', 'A-t-il ou a-t-elle les cheveux bruns\u00a0?'],
-  ['hair', 'red', 'Ha i capelli rossi?', '¿Es pelirrojo o pelirroja?', 'Has the person got red hair?', 'A-t-il ou a-t-elle les cheveux roux\u00a0?'],
-  ['hair', 'white', 'Ha i capelli bianchi o grigi?', '¿Tiene el pelo blanco o gris?', 'Has the person got white or grey hair?', 'A-t-il ou a-t-elle les cheveux blancs ou gris\u00a0?'],
-  ['face', 'beard', 'Ha la barba?', '¿Tiene barba?', 'Has he got a beard?', 'A-t-il une barbe\u00a0?'],
-  ['face', 'mus', 'Ha i baffi?', '¿Tiene bigote?', 'Has he got a moustache?', 'A-t-il une moustache\u00a0?'],
-  ['face', 'glasses', 'Porta gli occhiali?', '¿Lleva gafas?', 'Does the person wear glasses?', 'Porte-t-il ou porte-t-elle des lunettes\u00a0?'],
-  ['acc', 'hat', 'Ha un cappello o un berretto?', '¿Lleva sombrero o gorra?', 'Is the person wearing a hat or a cap?', 'Porte-t-il ou porte-t-elle un chapeau\u00a0?'],
-  ['acc', 'scarf', 'Ha la sciarpa?', '¿Lleva bufanda?', 'Is the person wearing a scarf?', 'Porte-t-il ou porte-t-elle une écharpe\u00a0?'],
-  ['acc', 'tie', 'Ha la cravatta?', '¿Lleva corbata?', 'Is he wearing a tie?', 'Porte-t-il une cravate\u00a0?'],
-  ['acc', 'backpack', 'Ha lo zaino?', '¿Lleva mochila?', 'Has the person got a backpack?', 'A-t-il ou a-t-elle un sac à dos\u00a0?'],
-  ['acc', 'bag', 'Ha una borsa o una valigetta?', '¿Lleva bolso o maletín?', 'Is the person carrying a bag?', 'A-t-il ou a-t-elle un sac ou une mallette\u00a0?'],
-  ['acc', 'shorts', 'Ha i pantaloni corti?', '¿Lleva pantalones cortos?', 'Is the person wearing shorts?', 'Porte-t-il ou porte-t-elle un short\u00a0?'],
+  ['who','f', ['È femmina?','È una femmina?','Il personaggio misterioso è una donna o una ragazza?'], ['¿Es chica?','¿Es una chica?','¿El personaje misterioso es una mujer o una chica?'], ['Is it a girl?','Is it a girl or a woman?','Is your mystery person a woman or a girl?'], [`C'est une fille${NB}?`,`Est-ce une fille ou une femme${NB}?`,`Le personnage mystère est-il une femme ou une fille${NB}?`]],
+  ['who','c', ['È un bambino?','È un bambino o una bambina?','Il personaggio misterioso è ancora un bambino?'], ['¿Es un niño?','¿Es un niño o una niña?','¿El personaje misterioso todavía es un niño?'], ['Is it a child?','Is it a child?','Is your mystery person still a child?'], [`C'est un enfant${NB}?`,`Est-ce un enfant${NB}?`,`Le personnage mystère est-il encore un enfant${NB}?`]],
+  ['who','y', ['È un ragazzo?','È un ragazzo o una ragazza?','Il personaggio misterioso è un adolescente?'], ['¿Es joven?','¿Es un chico o una chica joven?','¿El personaje misterioso es un adolescente?'], ['Is it a teenager?','Is it a teenager?','Is your mystery person a teenager?'], [`C'est un ado${NB}?`,`Est-ce un ado${NB}?`,`Le personnage mystère est-il un adolescent${NB}?`]],
+  ['who','o', ['È anziano?','È una persona anziana?','Il personaggio misterioso è un nonno o una nonna?'], ['¿Es mayor?','¿Es una persona mayor?','¿El personaje misterioso es un abuelo o una abuela?'], ['Is it old?','Is it an old person?','Is your mystery person a grandpa or a grandma?'], [`C'est un papi ou une mamie${NB}?`,`Est-ce une personne âgée${NB}?`,`Le personnage mystère est-il un grand-père ou une grand-mère${NB}?`]],
+  ['hair','bald', ['Calvo?','È calvo?','Il personaggio misterioso ha perso i capelli?'], ['¿Calvo?','¿Es calvo?','¿Al personaje misterioso se le ha caído el pelo?'], ['Bald?','Is he bald?','Has your mystery person lost their hair?'], [`Chauve${NB}?`,`Est-il chauve${NB}?`,`Le personnage mystère a-t-il perdu ses cheveux${NB}?`]],
+  ['hair','blond', ['Capelli biondi?','Ha i capelli biondi?','Il personaggio misterioso è biondo?'], ['¿Pelo rubio?','¿Tiene el pelo rubio?','¿El personaje misterioso es rubio?'], ['Blond hair?','Has the person got blond hair?','Is your mystery person fair-haired?'], [`Cheveux blonds${NB}?`,`A-t-il ou a-t-elle les cheveux blonds${NB}?`,`Le personnage mystère est-il blond${NB}?`]],
+  ['hair','black', ['Capelli neri?','Ha i capelli neri?','Il personaggio misterioso ha i capelli neri come la notte?'], ['¿Pelo negro?','¿Tiene el pelo negro?','¿El personaje misterioso tiene el pelo negro como la noche?'], ['Black hair?','Has the person got black hair?',"Is your mystery person's hair jet black?"], [`Cheveux noirs${NB}?`,`A-t-il ou a-t-elle les cheveux noirs${NB}?`,`Le personnage mystère a-t-il les cheveux noirs comme la nuit${NB}?`]],
+  ['hair','brown', ['Capelli castani?','Ha i capelli castani?','Il personaggio misterioso ha i capelli color castagna?'], ['¿Pelo castaño?','¿Tiene el pelo castaño?','¿El personaje misterioso tiene el pelo de color castaño?'], ['Brown hair?','Has the person got brown hair?','Does your mystery person have chestnut-brown hair?'], [`Cheveux bruns${NB}?`,`A-t-il ou a-t-elle les cheveux bruns${NB}?`,`Le personnage mystère a-t-il les cheveux châtains${NB}?`]],
+  ['hair','red', ['Capelli rossi?','Ha i capelli rossi?','Il personaggio misterioso ha i capelli color rame?'], ['¿Pelirrojo?','¿Es pelirrojo o pelirroja?','¿El personaje misterioso tiene el pelo de color cobrizo?'], ['Red hair?','Has the person got red hair?','Is your mystery person a redhead?'], [`Cheveux roux${NB}?`,`A-t-il ou a-t-elle les cheveux roux${NB}?`,`Le personnage mystère est-il roux${NB}?`]],
+  ['hair','white', ['Capelli bianchi?','Ha i capelli bianchi o grigi?','Il personaggio misterioso ha i capelli bianchi o brizzolati?'], ['¿Pelo blanco?','¿Tiene el pelo blanco o gris?','¿El personaje misterioso tiene canas?'], ['White hair?','Has the person got white or grey hair?','Has your mystery person gone grey?'], [`Cheveux blancs${NB}?`,`A-t-il ou a-t-elle les cheveux blancs ou gris${NB}?`,`Le personnage mystère a-t-il les cheveux grisonnants${NB}?`]],
+  ['face','beard', ['Barba?','Ha la barba?','Il personaggio misterioso si lascia crescere la barba?'], ['¿Barba?','¿Tiene barba?','¿El personaje misterioso se deja barba?'], ['Beard?','Has he got a beard?','Has your mystery person grown a beard?'], [`Une barbe${NB}?`,`A-t-il une barbe${NB}?`,`Le personnage mystère porte-t-il la barbe${NB}?`]],
+  ['face','mus', ['Solo baffi?','Ha i baffi senza barba?','Il personaggio misterioso porta i baffi ma si rade la barba?'], ['¿Solo bigote?','¿Tiene bigote sin barba?','¿El personaje misterioso lleva bigote pero se afeita la barba?'], ['Only a moustache?','Has he got a moustache but no beard?','Does your mystery person have a moustache but shave their beard?'], [`Seulement une moustache${NB}?`,`A-t-il une moustache sans barbe${NB}?`,`Le personnage mystère porte-t-il une moustache mais se rase-t-il la barbe${NB}?`]],
+  ['face','glasses', ['Occhiali?','Porta gli occhiali?','Il personaggio misterioso ha bisogno degli occhiali per vedere?'], ['¿Gafas?','¿Lleva gafas?','¿El personaje misterioso necesita gafas para ver?'], ['Glasses?','Does the person wear glasses?','Does your mystery person need glasses to see?'], [`Des lunettes${NB}?`,`Porte-t-il ou porte-t-elle des lunettes${NB}?`,`Le personnage mystère a-t-il besoin de lunettes pour voir${NB}?`]],
+  ['acc','hat', ['Cappello?','Ha un cappello o un berretto?','Il personaggio misterioso porta qualcosa sulla testa?'], ['¿Gorro?','¿Lleva sombrero o gorra?','¿El personaje misterioso lleva algo en la cabeza?'], ['Hat?','Is the person wearing a hat or a cap?','Is your mystery person wearing something on their head?'], [`Un chapeau${NB}?`,`Porte-t-il ou porte-t-elle un chapeau${NB}?`,`Le personnage mystère porte-t-il quelque chose sur la tête${NB}?`]],
+  ['acc','scarf', ['Sciarpa?','Ha la sciarpa?','Il personaggio misterioso si copre il collo con una sciarpa?'], ['¿Bufanda?','¿Lleva bufanda?','¿El personaje misterioso lleva una bufanda alrededor del cuello?'], ['Scarf?','Is the person wearing a scarf?','Is your mystery person wearing a scarf around their neck?'], [`Une écharpe${NB}?`,`Porte-t-il ou porte-t-elle une écharpe${NB}?`,`Le personnage mystère porte-t-il une écharpe autour du cou${NB}?`]],
+  ['acc','tie', ['Cravatta?','Ha la cravatta?','Il personaggio misterioso si è messo la cravatta?'], ['¿Corbata?','¿Lleva corbata?','¿El personaje misterioso se ha puesto corbata?'], ['Tie?','Is he wearing a tie?','Has your mystery person put on a tie?'], [`Une cravate${NB}?`,`Porte-t-il une cravate${NB}?`,`Le personnage mystère a-t-il mis une cravate${NB}?`]],
+  ['acc','backpack', ['Zaino?','Ha lo zaino?','Il personaggio misterioso porta uno zaino sulle spalle?'], ['¿Mochila?','¿Lleva mochila?','¿El personaje misterioso lleva una mochila a la espalda?'], ['Backpack?','Has the person got a backpack?','Is your mystery person carrying a backpack on their shoulders?'], [`Un sac à dos${NB}?`,`A-t-il ou a-t-elle un sac à dos${NB}?`,`Le personnage mystère porte-t-il un sac sur le dos${NB}?`]],
+  ['acc','bag', ['Borsa?','Ha una borsa o una valigetta?','Il personaggio misterioso ha con sé una borsa o una valigetta?'], ['¿Bolso?','¿Lleva bolso o maletín?','¿El personaje misterioso lleva consigo un bolso o un maletín?'], ['Bag?','Is the person carrying a bag?','Is your mystery person carrying a handbag or a briefcase?'], [`Un sac${NB}?`,`A-t-il ou a-t-elle un sac ou une mallette${NB}?`,`Le personnage mystère a-t-il un sac à main ou une mallette${NB}?`]],
+  ['acc','shorts', ['Pantaloni corti?','Ha i pantaloni corti?','Il personaggio misterioso indossa pantaloni che arrivano sopra il ginocchio?'], ['¿Pantalón corto?','¿Lleva pantalones cortos?','¿El personaje misterioso lleva pantalones que no llegan a la rodilla?'], ['Shorts?','Is the person wearing shorts?','Is your mystery person wearing trousers that stop above the knee?'], [`Un short${NB}?`,`Porte-t-il ou porte-t-elle un short${NB}?`,`Le personnage mystère porte-t-il un pantalon qui s'arrête au-dessus du genou${NB}?`]],
 ];
+const LEVELS = { it: ['Facile', 'Medio', 'Difficile'], es: ['Fácil', 'Medio', 'Difícil'], en: ['Easy', 'Medium', 'Hard'], fr: ['Facile', 'Moyen', 'Difficile'] };
+const LEVEL_LBL = { it: 'Livello delle domande', es: 'Nivel de las preguntas', en: 'Question level', fr: 'Niveau des questions' };
+const ZOOM_LBL = { it: 'Ingrandisci', es: 'Ampliar', en: 'Enlarge', fr: 'Agrandir' };
+const CLOSE_LBL = { it: 'Chiudi', es: 'Cerrar', en: 'Close', fr: 'Fermer' };
+const LENS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15.5 15.5l5 5M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 const T = {
   it: { modes: { solo: 'Gioca da solo', duel: 'Duello col computer', teams: 'Sfida a squadre', duo: 'Due giocatori' },
@@ -206,8 +237,8 @@ const T = {
     ask: 'Fai una domanda', yes: 'Sì', no: 'No', auto: 'Abbassa chi non va bene', guess: 'Provo a indovinare',
     guessOn: 'Tocca il personaggio che pensi sia quello segreto', newg: 'Nuova partita',
     win: (a, n) => `Esatto! Era ${a}. Ce l'hai fatta con ${n} domande.`, lose: (g, a) => `No, non era ${g}. Era ${a}.`,
-    hintSolo: 'Il computer ha scelto un personaggio. Fai domande e tocca le carte per abbassarle.',
-    hintDuo: 'Tocca una carta per abbassarla, toccala di nuovo per rialzarla.',
+    hintSolo: 'Il computer ha scelto un personaggio. Fai domande e tocca le carte per abbassarle. Tieni premuto o usa la lente per ingrandire.',
+    hintDuo: 'Tocca una carta per abbassarla, toccala di nuovo per rialzarla. Tieni premuto o usa la lente per ingrandire.',
     mine: 'Il tuo personaggio segreto', draw: 'Pesca una carta', show: 'Tocca per vedere', hide: 'Tocca per nascondere',
     reset: 'Rialza tutte le carte', duoTip: 'Ognuno gioca sul suo dispositivo. A turno fate una domanda all\'altro, rispondete solo sì o no e abbassate le carte.',
     worth: n => `Se indovini adesso vinci ${n} punti`, rule: 'Si parte da 100 punti, ogni domanda ne toglie 8. Se sbagli personaggio la partita è persa.',
@@ -224,8 +255,8 @@ const T = {
     ask: 'Haz una pregunta', yes: 'Sí', no: 'No', auto: 'Bajar los que no encajan', guess: 'Quiero adivinar',
     guessOn: 'Toca el personaje que crees que es el secreto', newg: 'Nueva partida',
     win: (a, n) => `¡Correcto! Era ${a}. Lo has conseguido con ${n} preguntas.`, lose: (g, a) => `No, no era ${g}. Era ${a}.`,
-    hintSolo: 'El ordenador ha elegido un personaje. Haz preguntas y toca las cartas para bajarlas.',
-    hintDuo: 'Toca una carta para bajarla y otra vez para levantarla.',
+    hintSolo: 'El ordenador ha elegido un personaje. Haz preguntas y toca las cartas para bajarlas. Mantén pulsado o usa la lupa para ampliar.',
+    hintDuo: 'Toca una carta para bajarla y otra vez para levantarla. Mantén pulsado o usa la lupa para ampliar.',
     mine: 'Tu personaje secreto', draw: 'Saca una carta', show: 'Toca para ver', hide: 'Toca para esconder',
     reset: 'Levantar todas las cartas', duoTip: 'Cada uno juega en su dispositivo. Por turnos, haced una pregunta, contestad solo sí o no y bajad las cartas.',
     worth: n => `Si aciertas ahora ganas ${n} puntos`, rule: 'Empiezas con 100 puntos y cada pregunta resta 8. Si te equivocas de personaje, pierdes la partida.',
@@ -242,8 +273,8 @@ const T = {
     ask: 'Ask a question', yes: 'Yes', no: 'No', auto: 'Flip down the ones that don\'t match', guess: 'Make a guess',
     guessOn: 'Tap the character you think is the secret one', newg: 'New game',
     win: (a, n) => `Correct! It was ${a}. You did it in ${n} questions.`, lose: (g, a) => `No, it wasn't ${g}. It was ${a}.`,
-    hintSolo: 'The computer has picked a character. Ask questions and tap the cards to flip them down.',
-    hintDuo: 'Tap a card to flip it down, tap again to stand it up.',
+    hintSolo: 'The computer has picked a character. Ask questions and tap the cards to flip them down. Press and hold, or use the magnifier, to enlarge.',
+    hintDuo: 'Tap a card to flip it down, tap again to stand it up. Press and hold, or use the magnifier, to enlarge.',
     mine: 'Your secret character', draw: 'Draw a card', show: 'Tap to see', hide: 'Tap to hide',
     reset: 'Stand all cards up', duoTip: 'Each player uses their own device. Take turns asking a question, answer only yes or no, and flip down the cards.',
     worth: n => `Guess right now and you win ${n} points`, rule: 'You start with 100 points and every question costs 8. Guess the wrong person and you lose the game.',
@@ -260,8 +291,8 @@ const T = {
     ask: 'Pose une question', yes: 'Oui', no: 'Non', auto: 'Baisser ceux qui ne vont pas', guess: 'Je veux deviner',
     guessOn: 'Touche le personnage que tu crois être le bon', newg: 'Nouvelle partie',
     win: (a, n) => `Bravo\u00a0! C'était ${a}. Tu as trouvé en ${n} questions.`, lose: (g, a) => `Non, ce n'était pas ${g}. C'était ${a}.`,
-    hintSolo: 'L\'ordinateur a choisi un personnage. Pose des questions et touche les cartes pour les baisser.',
-    hintDuo: 'Touche une carte pour la baisser, touche-la encore pour la relever.',
+    hintSolo: 'L\'ordinateur a choisi un personnage. Pose des questions et touche les cartes pour les baisser. Appuie longuement ou utilise la loupe pour agrandir.',
+    hintDuo: 'Touche une carte pour la baisser, touche-la encore pour la relever. Appuie longuement ou utilise la loupe pour agrandir.',
     mine: 'Ton personnage secret', draw: 'Tirer une carte', show: 'Touche pour voir', hide: 'Touche pour cacher',
     reset: 'Relever toutes les cartes', duoTip: 'Chacun joue sur son appareil. À tour de rôle, posez une question, répondez seulement oui ou non et baissez les cartes.',
     worth: n => `Si tu trouves maintenant, tu gagnes ${n} points`, rule: 'Tu commences avec 100 points et chaque question en coûte 8. Si tu te trompes de personnage, tu perds la partie.',
@@ -298,16 +329,17 @@ function round() {
     cand: P.map(p => p.id), cpuLog: [], turn: 'me', pending: null, warn: false, tTurn: 0, msg: null };
 }
 function start(d) {
-  S = Object.assign({ lang: 'it', mode: 'solo', nTeams: 2, teams: [0, 0, 0, 0], duoMine: null, duoShown: false }, round(),
+  S = Object.assign({ lang: 'it', mode: 'solo', level: 1, nTeams: 2, teams: [0, 0, 0, 0], duoMine: null, duoShown: false }, round(),
     d && typeof d === 'object' ? d : {});
   if (!T[S.lang]) S.lang = 'it';
   if (!T.it.modes[S.mode]) S.mode = 'solo';
+  if (![0, 1, 2].includes(S.level)) S.level = 1;
   render();
 }
 window.claude?.hot?.snapshot?.(() => S);
 
 const nm = (id, l = S.lang) => P[id].names[l];
-const qText = i => Q[i][LI[S.lang] + 2];
+const qText = (i, lv = S.level) => Q[i][LI[S.lang] + 2][lv];
 
 function render() {
   const t = T[S.lang];
@@ -319,9 +351,10 @@ function render() {
     `<button class="mode" data-mode="${m}" aria-pressed="${m === S.mode}">${t.modes[m]}</button>`).join('');
   $('grid').innerHTML = P.map(p => {
     const d = S.down.includes(p.id);
-    return `<button class="card${d ? ' down' : ''}" data-id="${p.id}" aria-pressed="${d}">
-      <img src="${src(p.id)}" alt="${esc(nm(p.id))}">
-      <span class="nm">${FLAGS[S.lang]}${esc(nm(p.id))}</span></button>`;
+    return `<div class="card${d ? ' down' : ''}" role="button" tabindex="0" data-id="${p.id}" aria-pressed="${d}">
+      <img src="${src(p.id)}" alt="${esc(nm(p.id))}" draggable="false">
+      <span class="nm">${FLAGS[S.lang]}${esc(nm(p.id))}</span>
+      <button class="zb" data-zoom="${p.id}" aria-label="${ZOOM_LBL[S.lang]} ${esc(nm(p.id))}">${LENS}</button></div>`;
   }).join('');
   const guessing = S.guessing && !S.over && S.mode !== 'duo';
   $('board').classList.toggle('guessing', guessing);
@@ -332,9 +365,13 @@ function render() {
 
 function questions(t, disabled) {
   const asked = new Set(S.log.map(l => l.q));
-  return ['who', 'hair', 'face', 'acc'].map(g =>
+  return levelPicker() + ['who', 'hair', 'face', 'acc'].map(g =>
     `<div><h3>${t.groups[g]}</h3><div class="qs">${Q.map((q, i) => q[0] !== g ? '' :
       `<button class="q" data-q="${i}" ${asked.has(i) || disabled ? 'disabled' : ''}>${esc(qText(i))}</button>`).join('')}</div></div>`).join('');
+}
+function levelPicker() {
+  return `<div class="lvl"><span>${LEVEL_LBL[S.lang]}</span><div class="seg">${LEVELS[S.lang].map((l, i) =>
+    `<button data-lv="${i}" aria-pressed="${i === S.level}">${l}</button>`).join('')}</div></div>`;
 }
 function lastAnswer(t) {
   const last = S.log[S.log.length - 1];
@@ -496,7 +533,7 @@ function cpuMove() {
   }).filter(o => !asked.has(o.i) && o.split > 0);
   if (!opts.length) { S.pending = { guess: S.cand[rnd(S.cand.length)] }; return; }
   let pick;
-  if (Math.random() < 0.3) pick = opts[rnd(opts.length)];
+  if (Math.random() < [0.6, 0.3, 0][S.level]) pick = opts[rnd(opts.length)];
   else {
     const best = Math.max(...opts.map(o => o.split));
     const top = opts.filter(o => o.split === best);
@@ -541,21 +578,58 @@ function celebrate() {
   setTimeout(() => { box.innerHTML = ''; }, 2800);
 }
 
+let suppressUntil = 0;
+function openZoom(id) {
+  const z = $('zoom');
+  z.querySelector('img').src = src(id);
+  z.querySelector('img').alt = nm(id);
+  z.querySelector('.znames').innerHTML = ['it', 'es', 'en', 'fr'].map(l => `<span>${FLAGS[l]}${esc(nm(id, l))}</span>`).join('');
+  z.querySelector('.zclose').setAttribute('aria-label', CLOSE_LBL[S.lang]);
+  z.hidden = false;
+  z.querySelector('.zclose').focus();
+}
+function closeZoom() { $('zoom').hidden = true; }
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeZoom();
+  const c = e.target.closest && e.target.closest('.card');
+  if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.click(); }
+});
+// tieni premuto per ingrandire (LIM, tablet, telefono)
+let lp = null, lpXY = null;
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.card');
+  if (!c || e.pointerType === 'mouse' || e.target.closest('[data-zoom]')) return;
+  lpXY = [e.clientX, e.clientY];
+  clearTimeout(lp);
+  lp = setTimeout(() => { suppressUntil = performance.now() + 800; openZoom(+c.dataset.id); }, 450);
+});
+document.addEventListener('pointermove', e => {
+  if (lp && lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 12) { clearTimeout(lp); lp = null; }
+});
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(lp); lp = null; }));
+document.addEventListener('contextmenu', e => { if (e.target.closest('.card')) e.preventDefault(); });
+
 document.addEventListener('click', e => {
+  if (performance.now() < suppressUntil) { suppressUntil = 0; return; }
+  if (e.target.closest('#zoom')) { closeZoom(); return; }
+  const zb = e.target.closest('[data-zoom]');
+  if (zb) { openZoom(+zb.dataset.zoom); return; }
+  const card = e.target.closest('.card');
+  if (card) {
+    const id = +card.dataset.id;
+    if (S.mode !== 'duo' && S.guessing && !S.over) { if (!S.down.includes(id)) guess(id); return; }
+    S.down = S.down.includes(id) ? S.down.filter(x => x !== id) : [...S.down, id];
+    render(); return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if (d.lv) { S.level = +d.lv; if (S.mode === 'duel' && S.pending) render(); else render(); return; }
   if (d.lang) { S.lang = d.lang; render(); return; }
   if (d.mode) { S.mode = d.mode; newRound(); return; }
   if (d.q) { ask(+d.q); return; }
   if (d.yn) { answerCpu(d.yn === '1'); return; }
   if (d.nt) { S.nTeams = +d.nt; S.teams = [0, 0, 0, 0]; newRound(); return; }
-  if (d.id) {
-    const id = +d.id;
-    if (S.mode !== 'duo' && S.guessing && !S.over) { if (!S.down.includes(id)) guess(id); return; }
-    S.down = S.down.includes(id) ? S.down.filter(x => x !== id) : [...S.down, id];
-    render(); return;
-  }
   const act = d.act;
   if (act === 'auto') autoFlip();
   if (act === 'guess') { S.guessing = !S.guessing; render(); }
