@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef2fb,#0d1a3d);--ink:light-dark(#0f1b3d,#eef2fb);--box:#1b3c96;--box2:#132c72;--card:#ffffff;--acc:#ffc928;--yes:#1f9d55;--no:#d23a3a;--panel:light-dark(#ffffff,#16285c);--line:light-dark(#d5dcef,#2b3f7a)}
+:root{color-scheme:light dark;--bg:#eef2fb;--ink:#0f1b3d;--panel:#ffffff;--line:#d5dcef;--box:#1b3c96;--box2:#132c72;--card:#ffffff;--acc:#ffc928;--yes:#1f9d55;--no:#d23a3a;--yesbg:#dff3e7;--nobg:#fbe2e2}
+@supports (color:light-dark(#000,#fff)){:root{--bg:light-dark(#eef2fb,#0d1a3d);--ink:light-dark(#0f1b3d,#eef2fb);--panel:light-dark(#ffffff,#16285c);--line:light-dark(#d5dcef,#2b3f7a);--yesbg:light-dark(#dff3e7,#173f33);--nobg:light-dark(#fbe2e2,#4a1f2a)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
@@ -74,8 +75,8 @@ aside h3{font-size:16px;margin:4px 0 6px;opacity:.75}
 .q:hover{border-color:var(--box)}
 .q[disabled]{opacity:.4;cursor:default}
 .ans{border-radius:14px;padding:12px 14px;font-weight:700;font-size:18px;display:none}
-.ans.yes{display:block;background:color-mix(in srgb,var(--yes) 16%,transparent);color:var(--yes)}
-.ans.no{display:block;background:color-mix(in srgb,var(--no) 14%,transparent);color:var(--no)}
+.ans.yes{display:block;background:var(--yesbg);color:var(--yes)}
+.ans.no{display:block;background:var(--nobg);color:var(--no)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--box);color:#fff}
 .btn.alt{background:var(--acc);color:#0f1b3d}
@@ -90,8 +91,8 @@ aside h3{font-size:16px;margin:4px 0 6px;opacity:.75}
 .secret .big{font-family:Fredoka,sans-serif;font-size:24px}
 .end{border-radius:14px;padding:14px;font-weight:700;display:flex;gap:12px;align-items:center}
 .end img{height:110px;width:auto;background:#fff;border-radius:8px}
-.end.win{background:color-mix(in srgb,var(--yes) 18%,transparent)}
-.end.lose{background:color-mix(in srgb,var(--no) 16%,transparent)}
+.end.win{background:var(--yesbg)}
+.end.lose{background:var(--nobg)}
 </style>
   <aside id="panel" aria-live="polite"></aside>
 </main>
