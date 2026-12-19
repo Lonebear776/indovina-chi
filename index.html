@@ -32,12 +32,23 @@ header h1 span{color:var(--acc)}
 .lang svg{width:30px;height:20px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .mode{border:0;border-radius:999px;padding:10px 18px;min-height:44px;background:rgba(255,255,255,.14);color:#fff;font-weight:700}
 .mode[aria-pressed=true]{background:var(--acc);color:#0f1b3d}
+.right{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:flex-end}
+.hctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hstats{display:flex;gap:6px}
+.hstats div{background:rgba(255,255,255,.12);border-radius:10px;padding:3px 10px;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;line-height:1.1}
+.hstats b{font-family:Fredoka,sans-serif;font-size:20px;color:var(--acc)}
+.hstats span{font-size:11px;opacity:.85;white-space:nowrap}
+header .seg{border-color:rgba(255,255,255,.35)}
+header .seg button{color:#fff;min-height:44px;padding:6px 12px}
+header .seg button[aria-pressed=true]{background:var(--acc);color:#0f1b3d}
+header .lvl{flex-direction:row;align-items:center;gap:8px}
+header .lvl>span{color:#fff;opacity:.85;font-size:12px;max-width:80px;line-height:1.15}
 </style>
 <header>
   <div class="top">
     <h1 id="ttl">Indovina <span>chi?</span></h1>
     <div class="modes" id="modes"></div>
-    <div class="langs" id="langs"></div>
+    <div class="right"><div class="hctl" id="hctl"></div><div class="langs" id="langs"></div></div>
   </div>
 </header>
 
@@ -131,7 +142,7 @@ aside h3{font-size:16px;margin:4px 0 6px;opacity:.75}
 .stats b{font-family:Fredoka,sans-serif;font-size:24px;line-height:1.1}
 .stats span{font-size:12px;opacity:.75}
 .worth{display:flex;align-items:center;gap:12px;background:var(--box);color:#fff;border-radius:14px;padding:10px 14px}
-.worth b{font-family:Fredoka,sans-serif;font-size:34px;color:var(--acc);line-height:1}
+.worth b{font-family:Fredoka,sans-serif;font-size:34px;color:var(--acc);line-height:1;flex:none}
 .worth span{font-size:14px}
 .turn{border-left:6px solid var(--c,var(--acc));background:var(--bg);border-radius:10px;padding:10px 12px;font-weight:700}
 .cpu{background:var(--box);color:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
@@ -347,6 +358,7 @@ function render() {
   $('ttl').innerHTML = `${TT[S.lang][0]} <span>${TT[S.lang][1]}</span>`;
   $('langs').innerHTML = Object.keys(LANGS).map(l =>
     `<button class="lang" data-lang="${l}" aria-pressed="${l === S.lang}" title="${LANGS[l]}">${FLAGS[l]}<span>${l.toUpperCase()}</span></button>`).join('');
+  $('hctl').innerHTML = (S.mode === 'solo' || S.mode === 'duel' ? hstats(t) : '') + (S.mode !== 'duo' ? levelPicker() : '');
   $('modes').innerHTML = Object.keys(t.modes).map(m =>
     `<button class="mode" data-mode="${m}" aria-pressed="${m === S.mode}">${t.modes[m]}</button>`).join('');
   $('grid').innerHTML = P.map(p => {
@@ -365,7 +377,7 @@ function render() {
 
 function questions(t, disabled) {
   const asked = new Set(S.log.map(l => l.q));
-  return levelPicker() + ['who', 'hair', 'face', 'acc'].map(g =>
+  return ['who', 'hair', 'face', 'acc'].map(g =>
     `<div><h3>${t.groups[g]}</h3><div class="qs">${Q.map((q, i) => q[0] !== g ? '' :
       `<button class="q" data-q="${i}" ${asked.has(i) || disabled ? 'disabled' : ''}>${esc(qText(i))}</button>`).join('')}</div></div>`).join('');
 }
@@ -395,6 +407,9 @@ function actions(t, withAuto) {
     ${!S.over ? `<button class="btn alt" data-act="guess" aria-pressed="${S.guessing}">${t.guess}</button>` : ''}
     <button class="btn" data-act="new">${S.mode === 'teams' ? t.newRound : t.newg}</button></div>`;
 }
+function hstats(t) {
+  return `<div class="hstats"><div><b>${ST.total}</b><span>${t.total}</span></div><div><b>${ST.best}</b><span>${t.best}</span></div><div><b>${ST.streak}</b><span>${t.streak}</span></div></div>`;
+}
 function stats(t) {
   return `<div class="stats"><div><b>${ST.total}</b><span>${t.total}</span></div><div><b>${ST.best}</b><span>${t.best}</span></div><div><b>${ST.streak}</b><span>${t.streak}</span></div></div>`;
 }
@@ -402,7 +417,6 @@ function stats(t) {
 function soloPanel(t) {
   const q = S.log.length;
   return `<h2>${t.ask}</h2>
-    ${stats(t)}
     ${S.over ? endBox() : `<div class="worth"><b>${soloPts(q)}</b><span>${t.worth(soloPts(q))}</span></div>`}
     ${lastAnswer(t)}
     ${actions(t, true)}
@@ -434,8 +448,7 @@ function duelPanel(t) {
     ${S.turn === 'me' ? lastAnswer(t) : ''}
     ${!S.over && S.turn === 'me' ? `<div class="worth"><b>${soloPts(q)}</b><span>${t.worth(soloPts(q))}</span></div>` : ''}
     ${actions(t, S.turn === 'me')}
-    ${questions(t, !!S.over || S.turn !== 'me')}
-    ${stats(t)}`;
+    ${questions(t, !!S.over || S.turn !== 'me')}`;
 }
 
 function teamsPanel(t) {
